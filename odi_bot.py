@@ -416,15 +416,30 @@ def wait_for_start():
         time.sleep(wait)
 
 
+def day_end():
+    n = now_tr()
+    return n.replace(hour=int(env("END_HOUR", "21")), minute=0, second=0, microsecond=0)
+
+
 def window_end():
+    """Çalışma saatleri içindeysek gün sonuna (ya da 6 saat sınırına) kadar çalışır.
+    Saat dışında elle başlatıldıysa (test) 10 dakika çalışır."""
     n = now_tr()
     start_h, end_h = int(env("START_HOUR", "11")), int(env("END_HOUR", "21"))
+    if start_h <= n.hour < end_h:
+        return min(day_end(), RUN_STARTED + timedelta(minutes=MAX_RUN_MINUTES))
     if env("FORCE") == "1":
         return n + timedelta(minutes=int(env("FORCE_MINUTES", "10")))
-    if not (start_h <= n.hour < end_h):
-        return None
-    end = n.replace(hour=end_h, minute=0, second=0, microsecond=0)
-    return min(end, RUN_STARTED + timedelta(minutes=MAX_RUN_MINUTES))
+    return None
+
+
+def request_continuation():
+    """6 saat sınırı yüzünden gün bitmeden duruyorsak, workflow'a yenisini başlatmasını söyler."""
+    out = os.environ.get("GITHUB_OUTPUT")
+    if (day_end() - now_tr()).total_seconds() > 120 and out:
+        with open(out, "a") as f:
+            f.write("continue=true\n")
+        print("Gün bitmedi, yerime yeni çalıştırma başlatılacak.")
 
 
 # ======================= Bot =======================
@@ -666,6 +681,8 @@ def main():
         reply_to = bot.listen(max(0, remaining))
 
     save_state(bot.state)
+    if not max_loops:
+        request_continuation()
     print("Bitti.")
     return 0
 
