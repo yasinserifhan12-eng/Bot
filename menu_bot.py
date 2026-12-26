@@ -174,7 +174,20 @@ def wait_until_send_time():
         time.sleep(wait)
 
 
+def too_late():
+    """MENU_LATEST saatinden (ör. 12:00) sonra başlayan otomatik çalıştırma menü göndermez."""
+    latest = env("MENU_LATEST")
+    if not latest:
+        return False
+    h, m = (int(x) for x in latest.split(":"))
+    now = datetime.now(TZ)
+    return now >= now.replace(hour=h, minute=m, second=0, microsecond=0)
+
+
 def main():
+    if too_late():
+        print(f"Saat {env('MENU_LATEST')} geçti, bugünkü menü artık gönderilmiyor.")
+        return 0
     wait_until_send_time()
     date = datetime.now(TZ)
     if env("MENU_DATE"):  # test için: YYYY-MM-DD
