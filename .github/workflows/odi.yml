@@ -9,7 +9,14 @@ on:
     # erken başlayan iş 11:00'ı bekler, böylece bot 11:00'de hazır olur.
     - cron: "15-55/5 7 * * *"   # UTC 07:15-07:55 = TR 10:15-10:55
     - cron: "*/5 8-17 * * *"    # UTC 08:00-17:55 = TR 11:00-20:55
-  workflow_dispatch: {}          # "Run workflow" ile elle test (10 dk çalışır)
+  # "Run workflow": 11:00-21:00 arası basılırsa gün sonuna kadar çalışır,
+  # saat dışında basılırsa 10 dakikalık test yapar.
+  workflow_dispatch: {}
+
+# 6 saat sınırına gelen çalıştırma, kapanmadan yenisini başlatabilsin diye.
+permissions:
+  actions: write
+  contents: read
 
 concurrency:
   group: odi-bot
@@ -35,6 +42,7 @@ jobs:
           restore-keys: odi-state-
 
       - name: Takip et
+        id: bot
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -51,3 +59,11 @@ jobs:
         with:
           path: .state
           key: odi-state-${{ github.run_id }}
+
+      # Gün bitmeden 6 saat sınırına geldiysek yeni çalıştırmayı hemen sıraya koy.
+      # (concurrency sayesinde bu iş bitince boşluksuz başlar.)
+      - name: Devam ettir
+        if: steps.bot.outputs.continue == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run odi.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
