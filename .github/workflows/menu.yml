@@ -1,15 +1,20 @@
 name: Yemekhane gunluk menu
 
-# GitHub zamanlanmış işleri geç başlatabiliyor ya da atlayabiliyor.
-# Bu yüzden 08:15-09:55 (Türkiye saati) arasında her 5 dakikada bir denenir:
+# Asıl tetikleyici: cron-job.org her sabah 08:50'de bu workflow'u başlatır
+# (GitHub'ın kendi zamanlaması saatlerce gecikebiliyor). Aşağıdaki cron'lar yedektir.
 #  - 09:00'dan önce başlayan iş 09:00'a kadar bekler, sonra gönderir.
-#  - 09:00'dan sonra başlayan iş hemen gönderir.
+#  - 12:00'den sonra başlayan otomatik iş menü göndermez (öğle geçmiş olur).
 #  - O gün zaten gönderildiyse sonraki denemeler hiçbir şey yapmadan biter.
 on:
   schedule:
     - cron: "15-55/5 5 * * *"   # UTC 05:15-05:55 = TR 08:15-08:55
     - cron: "*/5 6 * * *"       # UTC 06:00-06:55 = TR 09:00-09:55
-  workflow_dispatch: {}          # "Run workflow": beklemeden, her zaman gönderir
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Test: beklemeden, bugün gönderilmiş olsa bile gönder"
+        type: boolean
+        default: false
 
 concurrency:
   group: menu-bot
@@ -24,7 +29,6 @@ jobs:
         id: day
         run: echo "date=$(TZ=Europe/Istanbul date +%F)" >> "$GITHUB_OUTPUT"
 
-      # Bugün gönderildiyse bu işaret önbellekte bulunur.
       - uses: actions/cache/restore@v4
         id: sent
         with:
@@ -33,22 +37,23 @@ jobs:
           lookup-only: true
 
       - uses: actions/checkout@v4
-        if: github.event_name == 'workflow_dispatch' || steps.sent.outputs.cache-hit != 'true'
+        if: github.event.inputs.force == 'true' || steps.sent.outputs.cache-hit != 'true'
 
       - uses: actions/setup-python@v5
-        if: github.event_name == 'workflow_dispatch' || steps.sent.outputs.cache-hit != 'true'
+        if: github.event.inputs.force == 'true' || steps.sent.outputs.cache-hit != 'true'
         with:
           python-version: "3.12"
 
       - name: Menüyü gönder
         id: send
-        if: github.event_name == 'workflow_dispatch' || steps.sent.outputs.cache-hit != 'true'
+        if: github.event.inputs.force == 'true' || steps.sent.outputs.cache-hit != 'true'
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           MENU_LOCATION_ID: ${{ vars.MENU_LOCATION_ID }}
           MENU_MEALS: ${{ vars.MENU_MEALS }}
-          MENU_SEND_AT: ${{ github.event_name == 'schedule' && '09:00' || '' }}
+          MENU_SEND_AT: ${{ github.event.inputs.force != 'true' && '09:00' || '' }}
+          MENU_LATEST: ${{ github.event.inputs.force != 'true' && '12:00' || '' }}
         run: python -u menu_bot.py
 
       - name: Gönderildi işaretini hazırla
