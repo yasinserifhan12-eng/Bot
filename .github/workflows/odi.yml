@@ -1,15 +1,15 @@
 name: Odi askida yemek takibi
 
 # Her başlatılan iş açık kalır ve 21:00'e (ya da ~6 saat dolana) kadar
-# HER DAKİKA kontrol eder. Aşağıdaki 5 dakikalık tetikleyiciler yedektir:
-# bir iş zaten çalışıyorsa yenisi sırada bekler, iş biterse/çökerse devralır.
+# HER DAKİKA kontrol eder. 5 dakikalık tetikleyiciler yedektir:
+# bir iş zaten çalışıyorsa yenisi sırada bekler, iş biterse devralır.
 on:
   schedule:
     # GitHub zamanlamayı geciktirebildiği için 10:15'ten itibaren denenir;
     # erken başlayan iş 11:00'ı bekler, böylece bot 11:00'de hazır olur.
     - cron: "15-55/5 7 * * *"   # UTC 07:15-07:55 = TR 10:15-10:55
     - cron: "*/5 8-17 * * *"    # UTC 08:00-17:55 = TR 11:00-20:55
-  workflow_dispatch: {}   # "Run workflow" ile elle test (10 dk çalışır)
+  workflow_dispatch: {}          # "Run workflow" ile elle test (10 dk çalışır)
 
 concurrency:
   group: odi-bot
@@ -26,8 +26,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Önceki işin durumunu geri yükle (aynı bildirimi tekrar atmamak için).
-      # Burada şifre/oturum SAKLANMAZ, sadece restoran durumları.
+      # Önceki işin durumunu geri yükle: restoran durumları, aboneler.
+      # Şifre ve Odi oturumu burada SAKLANMAZ.
       - uses: actions/cache/restore@v4
         with:
           path: .state
@@ -40,6 +40,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ODI_EMAIL: ${{ secrets.ODI_EMAIL }}
           ODI_PASSWORD: ${{ secrets.ODI_PASSWORD }}
+          EXTRA_CHAT_IDS: ${{ secrets.EXTRA_CHAT_IDS }}
           RESTAURANTS: ${{ vars.RESTAURANTS }}
           CITY_ID: ${{ vars.CITY_ID }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
