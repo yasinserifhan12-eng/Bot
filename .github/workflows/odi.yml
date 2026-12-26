@@ -9,9 +9,15 @@ on:
     # erken başlayan iş 11:00'ı bekler, böylece bot 11:00'de hazır olur.
     - cron: "15-55/5 7 * * *"   # UTC 07:15-07:55 = TR 10:15-10:55
     - cron: "*/5 8-17 * * *"    # UTC 08:00-17:55 = TR 11:00-20:55
-  # "Run workflow": 11:00-21:00 arası basılırsa gün sonuna kadar çalışır,
-  # saat dışında basılırsa 10 dakikalık test yapar.
-  workflow_dispatch: {}
+  # Asıl sabah tetikleyicisi: cron-job.org her gün 10:50'de başlatır.
+  # "Run workflow": 11:00-21:00 arası gün sonuna kadar çalışır.
+  # "test" kutusu işaretlenirse saatten bağımsız 10 dakikalık test yapar.
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Saatten bağımsız 10 dakikalık test"
+        type: boolean
+        default: false
 
 # 6 saat sınırına gelen çalıştırma, kapanmadan yenisini başlatabilsin diye.
 permissions:
@@ -51,7 +57,7 @@ jobs:
           EXTRA_CHAT_IDS: ${{ secrets.EXTRA_CHAT_IDS }}
           RESTAURANTS: ${{ vars.RESTAURANTS }}
           CITY_ID: ${{ vars.CITY_ID }}
-          FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          FORCE: ${{ github.event.inputs.test == 'true' && '1' || '0' }}
         run: python -u odi_bot.py
 
       - uses: actions/cache/save@v4
